@@ -13,7 +13,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap
 h1{font-size:1.25rem;margin:0}
 #clock{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
 .ctl{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-button,select,input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button,select,input{box-sizing:border-box;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:8px}
 li{display:grid;grid-template-columns:4em 1fr auto;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--line);border-left:6px solid var(--c)}
@@ -28,9 +28,10 @@ a{color:inherit}
 <body>
 <main>
 <header><h1><span id="name">びわ湖浜大津</span><small>バス発車案内</small></h1><div id="clock"></div></header>
-<div class="ctl"><label>停留所 <select id="stop"><option value="hama">びわ湖浜大津</option><option value="ishi">石山駅</option></select></label></div>
+<div class="ctl"><label>停留所 <select id="stop"><option value="hama">びわ湖浜大津</option><option value="ishi">石山駅</option><option value="hiei">比叡山坂本駅</option><option value="cable">ケーブル坂本駅</option><option value="sakamoto">坂本比叡山口駅(京阪坂本駅)</option><option value="hiyoshi">日吉大社前</option></select></label></div>
 <div class="ctl" id="tabs"></div>
 <div class="ctl"><label>ダイヤ <select id="day"><option value="auto">自動</option><option value="weekday">平日</option><option value="saturday">土曜</option><option value="holiday">日曜・祝日</option></select></label></div>
+<div class="ctl"><label>時刻指定 <input type="time" id="at"></label><button id="now">現在に戻す</button></div>
 <ul id="list" aria-live="polite"></ul>
 <h2 style="font-size:1.05rem">走行位置の投稿</h2>
 <div class="ctl">
@@ -43,6 +44,7 @@ a{color:inherit}
 <ul id="posts"></ul>
 <p class="note">利用者の投稿で、正確とは限りません。直近60分分を表示します。名前などの個人情報は書かないでください。運転中の投稿はしないでください。</p>
 <p class="note">祝日はダイヤを「日曜・祝日」に切り替えてください。遅れは反映されません。<br>
+41系統の17時台後半の便は3〜11月のみ運行します。41系統は4月13・14日は運休です。<br>
 <a href="https://www.kojak.co.jp/">江若交通の公式サイト(バスナビ)</a></p>
 </main>
 <script>
@@ -88,6 +90,19 @@ const ROUTES=[
  {st:"ishi",co:"teisan",stop:"3番",no:"40",to:"田上車庫前(東急団地入口経由)",weekday:"6:49 7:40 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:35 21:20 22:20",saturday:"7:40 10:55 11:55 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:20 21:35",holiday:"7:40 10:55 11:55 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:20 21:35"},
  {st:"ishi",co:"teisan",stop:"3番",no:"50",to:"田上車庫前(石居町経由)",weekday:"8:30 14:10 15:10 16:05 17:05 18:05 19:05 20:05",saturday:"16:05 17:05 18:05 19:05 20:05 21:05",holiday:"16:05 17:05 18:05 19:05 20:05 21:05"},
  {st:"ishi",co:"teisan",stop:"3番",no:"310",to:"龍谷大学",weekday:"8:25 9:50 10:20 12:40 14:20",saturday:"",holiday:""},
+ {st:"cable",co:"kojak",stop:"1番",no:"41",to:"比叡山坂本駅(坂本比叡山口駅経由)",weekday:"9:20 9:50 10:20 10:50 11:20 11:50 12:20 12:50 13:20 13:50 14:20 14:50 15:20 15:50 16:20 16:50 17:20",holiday:"9:20 9:50 10:20 10:50 11:20 11:50 12:20 12:50 13:20 13:50 14:20 14:50 15:20 15:50 16:20 16:50 17:20",summer:"17:50"},
+ {st:"hiei",co:"kojak",stop:"1番",no:"30・31",to:"日吉台団地(市民センター前経由)",weekday:"6:26 6:53 7:21 7:51 8:13 8:51 9:16 10:22 11:21 11:40 12:33 13:21 13:48 14:18 14:33 14:54 15:18 15:33 16:07 16:33 17:03 17:32 18:07 18:33 19:11 19:39 20:03 20:33",holiday:"6:37 6:56 7:36 8:13 8:34 9:15 9:53 10:17 10:37 10:59 11:20 11:55 12:18 12:48 13:04 13:32 14:07 14:27 14:48 15:07 15:32 16:07 16:32 16:51 17:18 17:37 18:04 18:33 19:11 19:34 20:18"},
+ {st:"hiei",co:"kojak",stop:"1番",no:"36",to:"日吉台市民センター前",weekday:"21:03",holiday:"20:48"},
+ {st:"hiei",co:"kojak",stop:"1番",no:"39",to:"日吉台(堀場循環)",weekday:"9:43 10:06 11:03 12:05 13:05 14:09 15:06",holiday:""},
+ {st:"hiei",co:"kojak",stop:"1番",no:"125",to:"大津駅(びわ湖浜大津経由)",weekday:"10:00 12:55 15:45",holiday:"9:25 12:40 16:20"},
+ {st:"sakamoto",co:"kojak",stop:"1番",no:"31",to:"西教寺(日吉大社前経由)",weekday:"8:34 14:39 17:52",holiday:"9:37 11:40 13:52 15:52"},
+ {st:"sakamoto",co:"kojak",stop:"1番",no:"41",to:"ケーブル坂本駅(日吉大社前経由)",weekday:"9:13 9:41 10:11 10:41 11:11 11:41 12:11 12:41 13:11 13:41 14:11 14:41 15:11 15:41 16:11 16:41 17:11",holiday:"9:13 9:41 10:11 10:41 11:11 11:41 12:11 12:41 13:11 13:41 14:11 14:41 15:11 15:41 16:11 16:41 17:11",summer:"17:41"},
+ {st:"sakamoto",co:"kojak",stop:"2番",no:"31",to:"日吉台団地(比叡山坂本駅経由)",weekday:"8:45 14:50 18:03",holiday:"9:48 11:51 14:03 16:03"},
+ {st:"sakamoto",co:"kojak",stop:"2番",no:"41",to:"比叡山坂本駅",weekday:"9:23 9:53 10:23 10:53 11:23 11:53 12:23 12:53 13:23 13:53 14:23 14:53 15:23 15:53 16:23 16:53 17:23",holiday:"9:23 9:53 10:23 10:53 11:23 11:53 12:23 12:53 13:23 13:53 14:23 14:53 15:23 15:53 16:23 16:53 17:23",summer:"17:53"},
+ {st:"hiyoshi",co:"kojak",stop:"1番",no:"31",to:"西教寺",weekday:"8:36 14:41 17:54",holiday:"9:39 11:42 13:54 15:54"},
+ {st:"hiyoshi",co:"kojak",stop:"1番",no:"41",to:"ケーブル坂本駅",weekday:"9:15 9:43 10:13 10:43 11:13 11:43 12:13 12:43 13:13 13:43 14:13 14:43 15:13 15:43 16:13 16:43 17:13",holiday:"9:15 9:43 10:13 10:43 11:13 11:43 12:13 12:43 13:13 13:43 14:13 14:43 15:13 15:43 16:13 16:43 17:13",summer:"17:43"},
+ {st:"hiyoshi",co:"kojak",stop:"2番",no:"31",to:"日吉台団地(比叡山坂本駅経由)",weekday:"8:43 14:48 18:01",holiday:"9:46 11:49 14:01 16:01"},
+ {st:"hiyoshi",co:"kojak",stop:"2番",no:"41",to:"比叡山坂本駅",weekday:"9:21 9:51 10:21 10:51 11:21 11:51 12:21 12:51 13:21 13:51 14:21 14:51 15:21 15:51 16:21 16:51 17:21",holiday:"9:21 9:51 10:21 10:51 11:21 11:51 12:21 12:51 13:21 13:51 14:21 14:51 15:21 15:51 16:21 16:51 17:21",summer:"17:51"},
 ];
 let filter="all";
 const $=id=>document.getElementById(id);
@@ -105,28 +120,37 @@ function dayType(n,co){
  b.onclick=()=>{filter=k;[...$("tabs").children].forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
  $("tabs").append(b);
 });
+function times(r,n){
+ const m=n.getMonth()+1;
+ if(r.summer&&m===4&&(n.getDate()===13||n.getDate()===14))return "";
+ const t=r[dayType(n,r.co)]??r.holiday;
+ return r.summer&&m>=3&&m<=11?t+" "+r.summer:t;
+}
 function render(){
- const now=new Date(),sec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+ const now=new Date(),at=$("at").value;
+ const sec=at?at.split(":")[0]*3600+at.split(":")[1]*60:now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
  $("clock").textContent=now.toTimeString().slice(0,5);
  const rows=ROUTES.filter(r=>(r.st||"hama")===$("stop").value).filter(r=>filter==="all"||r.co===filter).flatMap(r=>
-  (r[dayType(now,r.co)]??r.holiday).split(/\s+/).filter(Boolean).map(t=>{const[h,m]=t.split(":").map(Number);return{...r,t,s:h*3600+m*60}}))
+  times(r,now).split(/\s+/).filter(Boolean).map(t=>{const[h,m]=t.split(":").map(Number);return{...r,t,s:h*3600+m*60}}))
   .filter(x=>x.s>=sec).sort((a,b)=>a.s-b.s).slice(0,10);
  $("list").innerHTML=rows.map(x=>{
   const[name,color]=COMPANIES[x.co],min=Math.ceil((x.s-sec)/60);
-  const left=min<=1?"まもなく":min<60?`あと${min}分`:`あと${Math.floor(min/60)}時間${min%60}分`;
+  const left=at?(min===0?"指定時刻":min<60?`${min}分後`:`${Math.floor(min/60)}時間${min%60}分後`):min<=1?"まもなく":min<60?`あと${min}分`:`あと${Math.floor(min/60)}時間${min%60}分`;
   return `<li style="--c:${color}"><span class="t">${x.t}</span><span>${x.no} ${x.to}<small>${name}${x.stop?"・"+x.stop:""}</small></span><span class="left">${left}</span></li>`;
- }).join("")||'<li style="--c:gray">本日の発車は終了しました</li>';
+ }).join("")||`<li style="--c:gray">${at?"指定した時刻以降の便はありません":"本日の発車は終了しました"}</li>`;
 }
 $("day").onchange=render;
-$("tabs").children[4].hidden=true;
-$("stop").onchange=()=>{
- const ishi=$("stop").value==="ishi";
- $("name").textContent=ishi?"石山駅":"びわ湖浜大津";
- // 停留所にない会社のボタンは隠す
- $("tabs").children[2].hidden=ishi;
- $("tabs").children[4].hidden=!ishi;
- if(filter===(ishi?"keihan":"teisan"))$("tabs").children[0].click();else render();
-};
+$("at").oninput=render;
+$("now").onclick=()=>{$("at").value="";render()};
+const STOPS={hama:"びわ湖浜大津",ishi:"石山駅",hiei:"比叡山坂本駅",cable:"ケーブル坂本駅",sakamoto:"坂本比叡山口駅",hiyoshi:"日吉大社前"};
+// その停留所に便がない会社のボタンは隠す
+function showTabs(){
+ const has=new Set(ROUTES.filter(r=>(r.st||"hama")===$("stop").value).map(r=>r.co));
+ Object.keys(COMPANIES).forEach((k,i)=>$("tabs").children[i+1].hidden=!has.has(k));
+ if(filter!=="all"&&!has.has(filter))$("tabs").children[0].click();
+}
+$("stop").onchange=()=>{$("name").textContent=STOPS[$("stop").value];showTabs();render()};
+showTabs();
 render();setInterval(render,1000);
 
 // ▼ Supabaseの Project URL と anon(publishable)キーを入れる。secretキーは絶対に入れない
