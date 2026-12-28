@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>びわ湖浜大津 バス発車案内</title>
+<style>
+:root{--bg:#eef3f6;--card:#fff;--ink:#10293a;--sub:#566b78;--line:#d5dfe5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1c27;--card:#152a38;--ink:#eaf2f6;--sub:#9db2bf;--line:#294252;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+h1{font-size:1.25rem;margin:0}
+#clock{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+button,select,input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:8px}
+li{display:grid;grid-template-columns:4em 1fr auto;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--line);border-left:6px solid var(--c)}
+.t{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+small{display:block;color:var(--sub)}
+.left{font-weight:700;text-align:right}
+.note{font-size:.85rem;color:var(--sub);line-height:1.6}
+.warn{border:2px solid #c77700;border-radius:8px;padding:8px 12px;font-weight:700}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span id="name">びわ湖浜大津</span><small>バス発車案内</small></h1><div id="clock"></div></header>
+<div class="ctl"><label>停留所 <select id="stop"><option value="hama">びわ湖浜大津</option><option value="ishi">石山駅</option></select></label></div>
+<div class="ctl" id="tabs"></div>
+<div class="ctl"><label>ダイヤ <select id="day"><option value="auto">自動</option><option value="weekday">平日</option><option value="saturday">土曜</option><option value="holiday">日曜・祝日</option></select></label></div>
+<ul id="list" aria-live="polite"></ul>
+<h2 style="font-size:1.05rem">走行位置の投稿</h2>
+<div class="ctl">
+ <select id="pRoute" aria-label="系統" style="max-width:100%"></select>
+ <input id="pVehicle" maxlength="12" placeholder="車番" aria-label="車番">
+ <input id="pPlace" maxlength="30" placeholder="今いる場所(例:唐橋前)" aria-label="場所">
+ <button id="pSend">投稿する</button>
+</div>
+<p class="note" id="pMsg" role="status"></p>
+<ul id="posts"></ul>
+<p class="note">利用者の投稿で、正確とは限りません。直近60分分を表示します。名前などの個人情報は書かないでください。運転中の投稿はしないでください。</p>
+<p class="note">祝日はダイヤを「日曜・祝日」に切り替えてください。遅れは反映されません。<br>
+<a href="https://www.kojak.co.jp/">江若交通の公式サイト(バスナビ)</a></p>
+</main>
+<script>
+// ▼ ここを公式時刻表に書き換える。時刻は "7:05 7:35" のように空白区切り
+const COMPANIES={kojak:["江若交通","#1f8a5b"],keihan:["京阪バス","#b3282d"],ohmi:["近江鉄道バス","#1d63b8"],teisan:["帝産湖南交通","#c96a00"]};
+const ROUTES=[
+ {co:"kojak",no:"102・103",to:"堅田駅",stop:"2番",weekday:"7:06 8:01 8:56 10:41 13:36 16:26 17:16 18:06 18:56",holiday:"10:06 13:26 17:16"},
+ {co:"kojak",no:"125",to:"比叡山坂本駅",stop:"2番",weekday:"9:36 12:31 15:21",holiday:"8:56 12:11 15:46"},
+ {co:"kojak",no:"103・125",to:"大津駅",stop:"3番",weekday:"6:43 7:33 8:23 9:13 10:21 12:07 13:16 14:57 16:06 16:47 17:37 18:27",holiday:"8:33 9:46 11:47 13:01 15:17 16:41"},
+ {co:"keihan",no:"",to:"比叡平",stop:"5番",weekday:"12:49 16:24",holiday:"16:29"},
+ {co:"keihan",no:"",to:"大津駅",stop:"4番",weekday:"8:26 12:26",holiday:"9:51"},
+ {co:"ohmi",no:"花屋敷線",to:"石山駅方面",stop:"4番",weekday:"7:00 7:45 8:30 9:20 10:30 11:30 13:00 14:30 15:30 16:30 17:30 18:30 19:20",holiday:"7:45 8:35 9:35 10:20 11:15 12:00 13:10 14:40 15:30 16:30 17:40 18:40"},
+ {co:"ohmi",no:"近江大橋線",to:"草津駅西口",stop:"3番",weekday:"7:50 9:05 10:30 18:05 19:45",holiday:"8:30 10:50 13:50 16:50"},
+ {st:"ishi",co:"kojak",no:"4",to:"大石小学校",weekday:"6:21 6:48 7:04 7:20 7:36 7:48 8:00 8:14 8:34 8:54 9:14 9:34 9:54 10:14 10:34 10:54 11:14 11:34 11:54 12:14 12:34 12:54 13:14 13:34 13:54 14:14 14:34 14:54 15:14 15:34 15:54 16:03 16:14 16:27 16:39 16:54 17:05 17:20 17:35 17:50 18:05 18:17 18:29 18:39 18:50 19:05 19:23 19:40 20:00 20:20 20:40 21:00 21:20 21:40 22:00 22:20 22:40 23:10",saturday:"6:32 7:01 7:31 7:54 8:14 8:34 8:54 9:14 9:34 9:54 10:14 10:34 10:54 11:14 11:34 11:54 12:14 12:34 12:54 13:14 13:34 13:54 14:14 14:34 14:54 15:14 15:34 15:54 16:14 16:34 16:50 17:05 17:20 17:35 17:50 18:05 18:20 18:35 18:54 19:14 19:34 19:55 20:20 20:50 21:20 21:50 22:38",holiday:"6:32 7:14 7:34 7:54 8:14 8:34 8:54 9:14 9:34 9:54 10:14 10:34 10:54 11:14 11:34 11:54 12:14 12:34 12:54 13:14 13:34 13:54 14:14 14:34 14:54 15:14 15:34 15:54 16:14 16:34 16:54 17:14 17:34 17:54 18:14 18:34 18:54 19:14 19:34 19:55 20:20 20:50 21:20 21:50 22:38"},
+ {st:"ishi",co:"kojak",no:"1",to:"石山団地",weekday:"6:55 7:32 8:06 8:44 9:24 10:04 10:44 11:24 12:04 12:44 13:24 14:04 14:44 15:24 16:04 16:44 17:18 17:45 18:15 18:37 19:15 19:50 20:30 21:10 21:50 22:42",saturday:"6:54 8:44 9:24 10:04 10:44 11:24 12:04 12:44 13:24 14:04 14:44 15:24 16:04 16:44 17:16 17:43 18:13 18:43 19:07 19:32 20:04 20:44 21:22 22:18",holiday:"6:54 8:44 9:24 10:04 10:44 11:24 12:04 12:44 13:24 14:04 14:44 15:24 16:04 16:44 17:24 18:04 18:44 19:24 20:04 20:44 21:22 22:18"},
+ {st:"ishi",co:"kojak",no:"52",to:"南郷二丁目東",weekday:"16:59 19:34 20:50 21:30 22:18",saturday:"20:24 21:04 21:42",holiday:"12:24 14:24 20:24 21:04 21:42"},
+ {st:"ishi",co:"kojak",no:"52",to:"新浜",weekday:"7:50 8:24 9:04 9:44 10:24 11:04 11:44 12:24 13:04 13:44 14:24 15:04 15:44 16:24 18:30 19:00 20:10",saturday:"8:24 9:04 9:44 10:24 11:04 11:44 12:24 13:04 13:44 14:24 15:04 15:44 16:24 16:58 17:28 17:58 18:28 18:58 19:44",holiday:"8:24 9:04 10:24 11:04 13:04 13:44 15:04 15:44 16:24 17:04 17:44 18:24 19:04 19:44"},
+ {st:"ishi",co:"kojak",no:"55",to:"びわこ池田墓園",weekday:"",saturday:"",holiday:"9:44 11:44"},
+ {st:"ishi",co:"kojak",no:"直通",to:"滋賀大学(学休期は運休)",weekday:"8:10",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"54",to:"大石小学校(学休期は運休)",weekday:"17:30 18:00",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"52",to:"南郷二丁目東(学休期のみ)",weekday:"17:30 18:00",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"33",to:"石山団地",weekday:"",saturday:"9:01 10:01 11:01 12:01 13:01 14:01 15:01 16:01 16:54 17:34 18:01 18:45 19:21 20:18 21:01",holiday:"9:01 10:01 11:01 12:01 13:01 14:01 15:01 16:01 17:01 18:01 19:01 19:31 20:18 21:01"},
+ {st:"ishi",co:"kojak",no:"3",to:"国分団地",weekday:"9:40 10:00 11:00 12:00 13:00 14:00 15:00 16:06 16:51 17:31 18:06 18:21 18:41 19:01 19:38 20:12 20:46 21:18",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"3A",to:"国分団地",weekday:"7:40 8:20",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"30A",to:"大津車庫",weekday:"8:03",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"31",to:"石山団地",weekday:"9:11 10:11 11:11 12:11 13:11 14:11 15:11 16:11 17:01 17:55 18:54 19:32 19:58 20:18 20:56 21:39",saturday:"",holiday:""},
+ {st:"ishi",co:"kojak",no:"31A",to:"石山団地",weekday:"7:17 7:56 8:16",saturday:"7:47 8:19",holiday:"7:40"},
+ {st:"ishi",co:"kojak",no:"33A",to:"石山団地",weekday:"",saturday:"8:01",holiday:"8:01"},
+ {st:"ishi",co:"kojak",no:"14",to:"大津駅",weekday:"8:18",saturday:"",holiday:""},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"神領団地線",to:"神領団地(橋本経由)",weekday:"6:55 8:48 17:48 18:48 19:25 20:16",holiday:""},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"神領団地線",to:"瀬田駅(神領団地経由)",weekday:"7:30",holiday:""},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"国道線",to:"滋賀病院",weekday:"7:13 7:43 8:13 8:43 10:23 10:53 11:53 13:23 14:53 15:53 16:23 16:45 17:15 18:15 18:45 19:15 19:45",holiday:""},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"国道線",to:"大津市民病院(滋賀病院経由)",weekday:"9:15 13:53",holiday:""},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"野郷原線",to:"瀬田ゴルフ場(神領三丁目経由)",weekday:"8:15",holiday:"8:27"},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"野郷原線",to:"松陽三丁目(野郷原経由)",weekday:"9:05 17:20 17:50 18:05 18:20 18:35 19:05 19:20 19:35 20:05 20:35 20:50 21:35 22:20",holiday:"19:05 20:00 20:50 21:35"},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"野郷原線",to:"松陽三丁目(神領団地・野郷原経由)",weekday:"9:35 10:35 11:35 12:35 13:35 14:35 15:35 16:35",holiday:"7:15 8:15 9:35 10:35 11:35 12:35 13:35 14:35 15:35 16:05 16:35 17:35 18:05 18:35"},
+ {st:"ishi",co:"ohmi",stop:"2番",no:"石山イオン線",to:"イオンモール草津",weekday:"10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00",holiday:"10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00"},,
+ {st:"ishi",co:"teisan",stop:"3番",no:"120",to:"東レ焼野循環(永大団地前方面)",weekday:"6:35 6:52 7:12 7:37 7:53 8:14 8:32 9:15 9:38 10:38 11:38 12:38 13:38 14:38 15:38 16:22 17:22 18:22 19:22 20:22 21:22",saturday:"6:35 7:35 8:05 9:12 9:38 10:38 11:38 12:38 13:38 14:38 15:38 16:22 17:22 18:22 19:22 20:22",holiday:"6:35 7:35 8:05 9:12 9:38 10:38 11:38 12:38 13:38 14:38 15:38 16:22 17:22 18:22 19:22 20:22"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"130",to:"アルプス登山口(石居口経由)",weekday:"12:25 13:25 14:25 15:25 16:35 17:35 18:35 19:35",saturday:"8:20 12:35 13:30 14:35 15:30 16:35 17:35 18:35 19:35 20:35",holiday:"8:20 12:35 13:30 14:35 15:30 16:35 17:35 18:35 19:35 20:35"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"140",to:"アルプス登山口(太子経由)",weekday:"7:23 8:00 8:45 9:40 10:35 11:35 16:50 17:50 18:58 19:55",saturday:"8:50 9:40 10:35 11:35",holiday:"8:50 9:40 10:35 11:35"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"150",to:"田上車庫前(ミホミュージアム系統)",weekday:"9:10 10:10 11:10 12:10 13:10",saturday:"9:10 9:50 10:10 11:10 12:10 13:10 14:10",holiday:"9:10 9:50 10:10 11:10 12:10 13:10 14:10"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"210",to:"牧口",weekday:"18:50 19:50",saturday:"18:50 19:50",holiday:"18:50 19:50"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"40",to:"田上車庫前(東急団地入口経由)",weekday:"6:49 7:40 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:35 21:20 22:20",saturday:"7:40 10:55 11:55 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:20 21:35",holiday:"7:40 10:55 11:55 12:55 13:55 14:55 15:55 16:20 17:20 18:20 19:20 20:20 21:35"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"50",to:"田上車庫前(石居町経由)",weekday:"8:30 14:10 15:10 16:05 17:05 18:05 19:05 20:05",saturday:"16:05 17:05 18:05 19:05 20:05 21:05",holiday:"16:05 17:05 18:05 19:05 20:05 21:05"},
+ {st:"ishi",co:"teisan",stop:"3番",no:"310",to:"龍谷大学",weekday:"8:25 9:50 10:20 12:40 14:20",saturday:"",holiday:""},
+];
+let filter="all";
+const $=id=>document.getElementById(id);
+// 土日と、江若交通の年末年始(12/29〜1/3)・お盆(8/14〜16)は土休日ダイヤ
+function dayType(n,co){
+ if($("day").value!=="auto")return $("day").value;
+ const w=n.getDay(),md=(n.getMonth()+1)*100+n.getDate(),ishi=$("stop").value==="ishi";
+ // 江若交通のお盆・年末年始(石山駅は8/13・12/29が土曜ダイヤ)
+ if(w===0||(co==="kojak"&&((md>=814&&md<=816)||md<=103||md>=(ishi?1230:1229))))return "holiday";
+ return w===6||(co==="kojak"&&ishi&&(md===813||md===1229))?"saturday":"weekday";
+}
+[["all","すべて"],...Object.entries(COMPANIES).map(([k,v])=>[k,v[0]])].forEach(([k,n])=>{
+ const b=document.createElement("button");
+ b.textContent=n;b.setAttribute("aria-pressed",k===filter);
+ b.onclick=()=>{filter=k;[...$("tabs").children].forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
+ $("tabs").append(b);
+});
+function render(){
+ const now=new Date(),sec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+ $("clock").textContent=now.toTimeString().slice(0,5);
+ const rows=ROUTES.filter(r=>(r.st||"hama")===$("stop").value).filter(r=>filter==="all"||r.co===filter).flatMap(r=>
+  (r[dayType(now,r.co)]??r.holiday).split(/\s+/).filter(Boolean).map(t=>{const[h,m]=t.split(":").map(Number);return{...r,t,s:h*3600+m*60}}))
+  .filter(x=>x.s>=sec).sort((a,b)=>a.s-b.s).slice(0,10);
+ $("list").innerHTML=rows.map(x=>{
+  const[name,color]=COMPANIES[x.co],min=Math.ceil((x.s-sec)/60);
+  const left=min<=1?"まもなく":min<60?`あと${min}分`:`あと${Math.floor(min/60)}時間${min%60}分`;
+  return `<li style="--c:${color}"><span class="t">${x.t}</span><span>${x.no} ${x.to}<small>${name}${x.stop?"・"+x.stop:""}</small></span><span class="left">${left}</span></li>`;
+ }).join("")||'<li style="--c:gray">本日の発車は終了しました</li>';
+}
+$("day").onchange=render;
+$("tabs").children[4].hidden=true;
+$("stop").onchange=()=>{
+ const ishi=$("stop").value==="ishi";
+ $("name").textContent=ishi?"石山駅":"びわ湖浜大津";
+ // 停留所にない会社のボタンは隠す
+ $("tabs").children[2].hidden=ishi;
+ $("tabs").children[4].hidden=!ishi;
+ if(filter===(ishi?"keihan":"teisan"))$("tabs").children[0].click();else render();
+};
+render();setInterval(render,1000);
+
+// ▼ Supabaseの Project URL と anon(publishable)キーを入れる。secretキーは絶対に入れない
+const SB_URL="", SB_KEY="";
+const API=SB_URL+"/rest/v1/posts", ready=SB_URL&&SB_KEY;
+function fillRoutes(){
+ const names=ROUTES.filter(r=>(r.st||"hama")===$("stop").value).map(r=>`${COMPANIES[r.co][0]} ${r.no} ${r.to}`.replace(/ +/g," "));
+ $("pRoute").replaceChildren(...[...new Set(names)].map(n=>new Option(n,n)));
+}
+async function loadPosts(){
+ if(!ready){$("pMsg").textContent="投稿機能は未設定です。";$("pSend").disabled=true;return}
+ const stop=$("stop").value,since=new Date(Date.now()-3600000).toISOString();
+ try{
+  const res=await fetch(`${API}?stop=eq.${stop}&created_at=gte.${since}&order=created_at.desc&limit=30`,{headers:{apikey:SB_KEY}});
+  if(!res.ok)throw 0;
+  const rows=await res.json();
+  if(stop!==$("stop").value)return;
+  $("posts").replaceChildren(...rows.map(p=>{
+   const li=document.createElement("li");li.style.setProperty("--c","gray");
+   const min=Math.max(0,Math.floor((Date.now()-new Date(p.created_at))/60000));
+   for(const t of [`${min}分前`,`${p.route}|車番 ${p.vehicle}`,p.place]){const e=document.createElement("span");e.textContent=t;li.append(e)}
+   return li;
+  }));
+ }catch{$("pMsg").textContent="投稿を読み込めませんでした。"}
+}
+let last=0;
+$("pSend").onclick=async()=>{
+ const body={stop:$("stop").value,route:$("pRoute").value,vehicle:$("pVehicle").value.trim(),place:$("pPlace").value.trim()};
+ if(!body.vehicle||!body.place){$("pMsg").textContent="車番と場所を入力してください。";return}
+ if(Date.now()-last<30000){$("pMsg").textContent="続けて投稿する場合は30秒待ってください。";return}
+ $("pSend").disabled=true;
+ try{
+  const res=await fetch(API,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(body)});
+  if(!res.ok)throw 0;
+  last=Date.now();$("pPlace").value="";$("pMsg").textContent="投稿しました。";loadPosts();
+ }catch{$("pMsg").textContent="投稿できませんでした。"}
+ $("pSend").disabled=false;
+};
+$("stop").addEventListener("change",()=>{$("posts").replaceChildren();fillRoutes();loadPosts()});
+fillRoutes();loadPosts();setInterval(loadPosts,30000);
+</script>
+</body>
+</html>
